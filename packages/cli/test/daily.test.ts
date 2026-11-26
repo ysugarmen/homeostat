@@ -2169,11 +2169,19 @@ describe("homeostat daily: where drafting stops", () => {
       5 - 0.4 - 1.391,
       3,
     );
+    // Two review lessons judged and three drafts dropped for holding no rule: the judge's cost
+    // is spread over the five threads drafted, since the next run drafts before it judges.
     const last = {
       lessons: [{ origin: "review" }, { origin: "review" }, { origin: "handoff" }],
+      skipped: [
+        { url: "a", reason: "no lasting rule in the thread" },
+        { url: "b", reason: "no lasting rule in the thread" },
+        { url: "c", reason: "no lasting rule in the thread" },
+        { url: "d", reason: "already in the knowledge base" },
+      ],
       timing: { byAgent: { judge: { costUsd: 0.05 } } },
     } as unknown as Parameters<typeof judgeCostPerLesson>[0];
-    expect(judgeCostPerLesson(last)).toBeCloseTo(0.025, 6);
+    expect(judgeCostPerLesson(last)).toBeCloseTo(0.01, 6);
     expect(judgeCostPerLesson(undefined)).toBeUndefined();
     expect(DEFAULT_JUDGE_PER_LESSON).toBeGreaterThan(0);
   });
