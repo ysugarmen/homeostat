@@ -123,12 +123,18 @@ export function draftStopUsd(at: {
   );
 }
 
-/** The last run's judge cost per lesson it judged, to size this run's drafting. */
+/**
+ * The last run's judge cost per thread drafted, to size this run's drafting. Per draft, not per
+ * lesson: with the drafting bar most drafts hold no rule and are never judged, so the judge's
+ * cost spread over lessons alone overstated it three times and drafting stopped at $2.2 of a
+ * $5 cap while the backlog grew.
+ */
 export function judgeCostPerLesson(last: RunReport | undefined): number | undefined {
   const cost = last?.timing?.byAgent?.judge?.costUsd;
   const lessons = last?.lessons.filter((l) => l.origin === "review").length ?? 0;
+  const dropped = last?.skipped?.filter((s) => s.reason.startsWith("no lasting rule")).length ?? 0;
   if (cost === undefined || !lessons) return undefined;
-  return cost / lessons;
+  return cost / (lessons + dropped);
 }
 
 /** Tries at writing the state branch when other runs keep moving it, before the run fails. */
