@@ -50,22 +50,25 @@ const compare = [
 ];
 const compareRows = ["Where it comes from", "Staying correct", "Who gets it", "Who governs it"];
 
-const lessons = [
-  // Default weights: 50 for a comment followed by a fix, 45 by hand, 25 from an agent; +20 lead,
-  // +14 senior, +6 member; +8 when it names real code, +4 for a clear title.
-  { score: 82, label: "A lead's comment, followed by a fix, naming the code", decision: "merged" },
-  { score: 76, label: "A senior's comment, followed by a fix, naming the code", decision: "merged" },
-  { score: 60, label: "A member's comment, followed by a fix, naming no code", decision: "review" },
-  { score: 55, label: "A rule a member wrote by hand", decision: "review" },
-  { score: 29, label: "A note an agent left at the end of a session", decision: "declined" },
+// The three things that go wrong without it, in a sentence each.
+const pains = [
+  { title: "Reviews evaporate", text: "A correction in a pull request fixes one diff. The next agent makes the same mistake." },
+  { title: "CLAUDE.md goes stale", text: "It is written by hand, and nobody notices when a line stops being true." },
+  { title: "Agent memory stays private", text: "What one person's agent picked up never reaches the rest of the team." },
+];
+
+const steps = [
+  { title: "Learn", text: "Review comments that led to a fix, lessons developers save and the code itself become scored rules." },
+  { title: "Keep current", text: "A daily run merges the confident changes, declines the weak ones and retires rules the code has outgrown." },
+  { title: "Deliver", text: "Every agent on the team gets the rules for the files it touches, at the moment it needs them." },
 ];
 
 // When a rule reaches a Claude Code agent: each moment closer to the code it is about.
 const moments = [
-  { when: "Session start", what: "The rules for the files you are touching, best first, and a short guide to look up the rest." },
-  { when: "Opening or changing a file", what: "The rules learned on that file or near it, or scoped to it. Edits made with the shell (sed, scripts) count too." },
-  { when: "Writing code", what: "Rules whose code triggers the new code contains. The best match comes back as a finding at its line, which the agent must fix or answer." },
-  { when: "Before a commit", what: "The rules for what is being committed, once per diff; the same commit then goes through." },
+  { when: "Session start", what: "The rules for the files in play" },
+  { when: "Opening a file", what: "The rules learned on it or near it" },
+  { when: "Writing code", what: "A finding at the line a reviewer corrected before" },
+  { when: "Before a commit", what: "The rules for the diff, once" },
 ];
 
 // What an agent is told the moment it writes code a reviewer has corrected before.
@@ -85,10 +88,11 @@ const facts = [
   { value: "Apache-2.0", label: "Open source. The knowledge is markdown in a repo you own", href: repo },
 ];
 
-const details = [
-  ["Cost", "Reported per run, capped by agents.maxCostUsd"],
-  ["Hook time", "About 0.3 s with 1,700 rules"],
-  ["Agents", "Claude Code, any MCP client, Cursor, GitHub Copilot, AGENTS.md"],
+const faq = [
+  ["What does it cost?", "Only your own model usage. Every run reports its cost and stops at the cap you set in agents.maxCostUsd."],
+  ["Which agents does it work with?", "Claude Code, any MCP client, Cursor and GitHub Copilot. Anything else can read the generated AGENTS.md."],
+  ["Does it slow sessions down?", "A hook takes about 0.3 s with 1,700 rules in the knowledge base."],
+  ["Do we have to review every rule?", "No. Confident changes merge and weak ones are declined on their own. People see only the middle band."],
 ];
 ---
 
@@ -118,8 +122,9 @@ const details = [
     <header class="nav">
       <a class="brand" href={`${b}/`}><span class="mark" set:html={mark} />Homeostat</a>
       <nav aria-label="Main">
+        <a href={`${b}/#how`} class="in-page">How it works</a>
+        <a href={`${b}/#benchmarks`} class="in-page">Benchmarks</a>
         <a href={`${b}/docs/`}>Docs</a>
-        <a href={`${b}/#benchmarks`}>Benchmarks</a>
         <a href={repo} class="gh">GitHub</a>
       </nav>
     </header>
@@ -127,10 +132,10 @@ const details = [
     <main id="main">
       <section class="hero">
         <div class="hero-copy">
-          <h1>The team knowledge base that maintains itself.</h1>
+          <h1>Teach your coding agents <em>once</em>.</h1>
           <p class="lede">
-            Conventions, decisions and system docs, learned from code review and given to every coding agent. Kept current on
-            its own, in a repo you own.
+            Homeostat turns your team's code reviews into a knowledge base every coding agent reads, and keeps it current
+            on its own. Open source, in a repo you own.
           </p>
           <div class="install">
             <code id="install-cmd">npx --yes homeostat@{version} setup</code>
@@ -153,44 +158,52 @@ const details = [
       </ul>
 
       <section class="sec" aria-labelledby="why">
-        <h2 id="why">Why not just CLAUDE.md or agent memory?</h2>
-        <p class="sec-lede">A file written by hand goes stale. A memory one agent picked up stays with one person. Homeostat is learned from the team's reviews, reviewed like code, and shared.</p>
-        <div class="cmp" role="table">
-          <div class="cmp-row head" role="row">
-            <span role="columnheader"></span>
-            {compare.map((c) => <span role="columnheader" class={c.us ? "us" : ""}>{c.name}</span>)}
-          </div>
-          {compareRows.map((r, i) => (
-            <div class="cmp-row" role="row">
-              <span role="rowheader" class="rh">{r}</span>
-              {compare.map((c) => <span role="cell" class={c.us ? "us" : ""}>{c.cells[i]}</span>)}
-            </div>
+        <p class="eyebrow"><span>01</span>The problem</p>
+        <h2 id="why">Your reviewers keep saying the same thing.</h2>
+        <ul class="trio">
+          {pains.map((x) => (
+            <li><b>{x.title}</b><span>{x.text}</span></li>
           ))}
-        </div>
+        </ul>
+        <details class="more">
+          <summary>Compare with CLAUDE.md and agent memory</summary>
+          <div class="cmp" role="table">
+            <div class="cmp-row head" role="row">
+              <span role="columnheader"></span>
+              {compare.map((c) => <span role="columnheader" class={c.us ? "us" : ""}>{c.name}</span>)}
+            </div>
+            {compareRows.map((r, i) => (
+              <div class="cmp-row" role="row">
+                <span role="rowheader" class="rh">{r}</span>
+                {compare.map((c) => <span role="cell" class={c.us ? "us" : ""}>{c.cells[i]}</span>)}
+              </div>
+            ))}
+          </div>
+        </details>
       </section>
 
       <section class="sec" aria-labelledby="how">
-        <h2 id="how">How it works</h2>
-        <p class="sec-lede">Three sources feed one scored knowledge base, which corrects itself and reaches every agent.</p>
+        <p class="eyebrow"><span>02</span>How it works</p>
+        <h2 id="how">Say it in one review. Every agent knows it.</h2>
+        <ol class="trio numbered">
+          {steps.map((x) => (
+            <li><b>{x.title}</b><span>{x.text}</span></li>
+          ))}
+        </ol>
         <Flow />
       </section>
 
-      <Benchmarks />
-
       <section class="sec" aria-labelledby="moment">
-        <h2 id="moment">Rules at the right moment</h2>
-        <p class="sec-lede">A rule in a long list at session start is easy to skim past. Each rule arrives when the agent is about to need it.</p>
+        <p class="eyebrow"><span>03</span>In the session</p>
+        <h2 id="moment">The rule arrives when it is needed.</h2>
         <div class="split">
           <div>
+            <p class="sec-lede">A rule in a long list at session start is easy to skim past. Homeostat gives each one at the moment the agent is about to need it.</p>
             <ol class="moments">
               {moments.map((m) => (
                 <li><b>{m.when}</b><span>{m.what}</span></li>
               ))}
             </ol>
-            <p class="note">
-              In a team trial, session start and opening a file gave the agent the right rule for 4 of 60 repeated review
-              comments. With all four moments, 35 of 60 (replayed on the same comments, so an upper bound).
-            </p>
           </div>
           <figure class="code-fig">
             <figcaption>What the agent sees after writing the code</figcaption>
@@ -199,68 +212,58 @@ const details = [
         </div>
       </section>
 
-      <section class="sec" aria-labelledby="confidence">
-        <h2 id="confidence">Humans decide only the middle band</h2>
-        <p class="sec-lede">Every change is scored. Confident ones merge, weak ones are declined, and only the middle waits for a person. The lines are yours to move.</p>
-        <div class="split">
-          <figure class="code-fig">
-            <figcaption>A rule: markdown, with its score, source and owner</figcaption>
-            <pre class="rule-file"><code>{ruleFile}</code></pre>
-          </figure>
-          <div class="bars" role="list">
-            {lessons.map((l) => (
-              <div class="bar-row" role="listitem">
-                <span class="bar-label">{l.label}</span>
-                <span class="bar-track">
-                  <span class={`bar ${l.decision}`} style={`--w:${l.score}%`}></span>
-                  <span class="line l35" aria-hidden="true"></span>
-                  <span class="line l70" aria-hidden="true"></span>
-                </span>
-                <span class={`bar-value ${l.decision}`}>{l.score} <small>{l.decision}</small></span>
-              </div>
-            ))}
-            <div class="bar-row axis" aria-hidden="true">
-              <span class="bar-track bare"><span style="left:35%">35</span><span style="left:70%">70</span><span style="left:100%">100</span></span>
-              <span></span>
-            </div>
-            <p class="note">To reword, generalise or rescope a rule, a reviewer comments on its pull request; the next run rewrites it.</p>
-          </div>
-        </div>
-      </section>
+      <Benchmarks />
 
       <section class="sec" aria-labelledby="own">
-        <h2 id="own">Runs on yours, not ours</h2>
+        <p class="eyebrow"><span>05</span>Control</p>
+        <h2 id="own">Yours to run, yours to govern.</h2>
         <p class="sec-lede">
-          There is no Homeostat backend, so your code and data never reach us. See{" "}
-          <a href={`${b}/docs/data-handling/`}>data handling</a> and <a href={`${b}/docs/security/`}>security</a>.
+          The knowledge is markdown in your repo, and every change arrives as a pull request. There is no Homeostat
+          server, so your code never reaches us.
         </p>
+        <figure class="zones" aria-label="Changes scoring below 35 are declined, 35 to 70 wait for a person, 70 and above merge.">
+          <figcaption>Every change is scored. People decide only the middle.</figcaption>
+          <div class="zone-bar" aria-hidden="true">
+            <span class="z declined" style="--w:35"><b>Declined</b><i>below 35</i></span>
+            <span class="z review" style="--w:35"><b>A person decides</b><i>35 to 70</i></span>
+            <span class="z merged" style="--w:30"><b>Merged</b><i>70 and up</i></span>
+          </div>
+        </figure>
         <Boundary />
+        <details class="more">
+          <summary>See a rule as it is stored</summary>
+          <pre class="rule-file"><code>{ruleFile}</code></pre>
+        </details>
+        <p class="note">
+          More in <a href={`${b}/docs/data-handling/`}>data handling</a> and <a href={`${b}/docs/security/`}>security</a>.
+        </p>
       </section>
 
       <section class="sec setup" aria-labelledby="start">
-        <h2 id="start">Ten minutes to a first daily run</h2>
+        <p class="eyebrow"><span>06</span>Get started</p>
+        <h2 id="start">Ten minutes to a first daily run.</h2>
         <div class="setup-grid">
           <div>
-            <p class="setup-step"><b>1</b>In your team's knowledge base repo: tokens, repos, team, schedules</p>
+            <p class="setup-step"><b>1</b>In your team's knowledge base repo</p>
             <pre><code>npx --yes homeostat@{version} setup</code></pre>
           </div>
           <div>
-            <p class="setup-step"><b>2</b>Each teammate, once: the Claude Code plugin</p>
+            <p class="setup-step"><b>2</b>Each teammate, once</p>
             <pre><code>npx --yes homeostat@{version} setup --join</code></pre>
           </div>
           <div>
-            <p class="setup-step"><b>3</b>Any time after: what's done and what's missing</p>
+            <p class="setup-step"><b>3</b>Any time: what's done, what's missing</p>
             <pre><code>npx --yes homeostat@{version} setup --check</code></pre>
           </div>
         </div>
-        <dl class="details">
-          {details.map(([k, v]) => (
-            <div>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
+        <div class="faq">
+          {faq.map(([q, a]) => (
+            <details>
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
           ))}
-        </dl>
+        </div>
         <div class="ctas">
           <a class="btn primary" href={`${b}/docs/guide/setup/`}>Read the setup guide</a>
           <a class="btn" href={`${b}/docs/guide/team/`}>How a team uses it</a>
@@ -294,16 +297,16 @@ const details = [
 
 <style is:global>
   :root {
-    --ink: #0f1519;
-    --panel: #151d23;
-    --line: #232e36;
-    --paper: #ece8de;
-    --muted: #a9b2b9;
-    --faint: #727e88;
+    --ink: #0b0b0c;
+    --panel: #131314;
+    --line: #252527;
+    --paper: #f2f1ee;
+    --muted: #a4a4a8;
+    --faint: #717176;
     --amber: #f0a541;
-    --teal: #6cc4a8;
-    --gold: #d8b25a;
-    --coral: #d9705c;
+    --teal: #f2f1ee;
+    --gold: #b4b4b8;
+    --coral: #85858a;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -348,8 +351,14 @@ const details = [
   .hero-links a { color: var(--muted); text-decoration: none; transition: color 150ms; }
   .hero-links a:first-child { color: var(--paper); }
   .hero-links a:hover { color: var(--amber); }
+  .hero h1 em { font-style: normal; color: var(--amber); }
+  .hero-copy > * { animation: rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .hero-copy > :nth-child(2) { animation-delay: 80ms; }
+  .hero-copy > :nth-child(3) { animation-delay: 160ms; }
+  .hero-copy > :nth-child(4) { animation-delay: 240ms; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 
-  .facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
   .facts li + li { border-left: 1px solid var(--line); }
   .facts a { display: grid; gap: 6px; height: 100%; padding: 28px 28px 30px; text-decoration: none; transition: background 150ms; }
   .facts li:first-child a { padding-left: 0; }
@@ -357,12 +366,50 @@ const details = [
   .facts b { font-family: "Archivo", sans-serif; font-weight: 700; font-size: 1.55rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; transition: color 150ms; }
   .facts span { color: var(--faint); font-size: 0.9rem; line-height: 1.45; max-width: 22em; }
 
-  .sec { padding: 112px 0 0; }
-  .sec-lede { color: var(--muted); font-size: 1.08rem; max-width: 40em; margin: 16px 0 44px; }
+  .sec { padding: 88px 0; border-top: 1px solid var(--line); }
+  .sec h2, .bench h2 { max-width: 20em; text-wrap: balance; scroll-margin-top: 96px; }
+  .eyebrow { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; color: var(--muted); font: 500 0.78rem "JetBrains Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+  .eyebrow span { color: var(--amber); }
+  .eyebrow span::after { content: ""; display: inline-block; width: 28px; height: 1px; margin-left: 12px; background: var(--line); vertical-align: middle; }
+  .sec-lede { color: var(--muted); font-size: 1.08rem; max-width: 40em; margin: 16px 0 36px; }
+
+  .trio { list-style: none; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; counter-reset: t; }
+  .trio li { counter-increment: t; display: grid; align-content: start; gap: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .trio b { font-family: "Archivo", sans-serif; font-weight: 650; font-size: 1.12rem; letter-spacing: -0.01em; }
+  .trio span { color: var(--muted); font-size: 0.97rem; line-height: 1.55; }
+  .trio.numbered { margin-bottom: 56px; }
+  .trio.numbered li { border-top-color: var(--teal); }
+  .trio.numbered b::before { content: counter(t) "  "; white-space: pre; color: var(--teal); font: 500 0.8rem "JetBrains Mono", monospace; }
+
+  .more { margin: 36px 0 0; }
+  .more summary, .faq summary { cursor: pointer; list-style: none; color: var(--paper); font-weight: 500; font-size: 0.95rem; transition: color 150ms; }
+  .more summary::-webkit-details-marker, .faq summary::-webkit-details-marker { display: none; }
+  .more summary::before, .faq summary::before { content: "+"; display: inline-block; width: 1.3em; color: var(--amber); font-family: "JetBrains Mono", monospace; }
+  .more[open] summary::before, .faq details[open] summary::before { content: "−"; }
+  .more summary:hover, .faq summary:hover { color: var(--amber); }
+  .more > :not(summary) { margin-top: 24px; }
+
+  .zones { margin: 0 0 40px; }
+  .zones figcaption { margin: 0 0 14px; color: var(--paper); font-weight: 500; font-size: 0.98rem; }
+  .zone-bar { display: flex; gap: 3px; }
+  .z { flex: var(--w) 0 0; min-width: 0; display: grid; gap: 2px; padding: 14px 16px; border-top: 3px solid; background: var(--panel); }
+  .z:first-child { border-radius: 0 0 0 10px; }
+  .z:last-child { border-radius: 0 0 10px 0; }
+  .z b { font-weight: 600; font-size: 0.93rem; }
+  .z i { font-style: normal; color: var(--faint); font-size: 0.82rem; }
+  .z.declined { border-color: var(--coral); }
+  .z.review { border-color: var(--gold); }
+  .z.merged { border-color: var(--teal); }
+
+  .faq { margin: 48px 0 40px; border-bottom: 1px solid var(--line); }
+  .faq details { padding: 16px 0; border-top: 1px solid var(--line); }
+  .faq p { margin: 10px 0 0 1.3em; color: var(--muted); font-size: 0.95rem; max-width: 44em; }
   .sec-lede a { color: var(--paper); text-underline-offset: 3px; text-decoration-color: var(--faint); }
   .sec-lede a:hover { text-decoration-color: var(--amber); }
   .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; align-items: start; }
-  .note { margin: 20px 0 0; font-size: 0.88rem; color: var(--faint); }
+  .note { margin: 24px 0 0; font-size: 0.88rem; color: var(--faint); }
+  .note a { color: var(--muted); text-underline-offset: 3px; }
+  .note a:hover { color: var(--amber); }
 
   .code-fig { margin: 0; }
   .code-fig figcaption { margin: 0 0 12px; color: var(--faint); font-size: 0.85rem; }
@@ -372,7 +419,7 @@ const details = [
   .moments li { counter-increment: m; display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: 2px 8px; padding: 16px 0; border-top: 1px solid var(--line); }
   .moments li::before { content: counter(m, decimal-leading-zero); grid-row: span 2; color: var(--faint); font: 500 0.8rem/1.9 "JetBrains Mono", monospace; }
   .moments b { color: var(--paper); font-weight: 600; }
-  .moments span { color: var(--muted); font-size: 0.93rem; }
+  .moments span { grid-column: 2; color: var(--muted); font-size: 0.93rem; }
 
   .cmp { display: grid; font-size: 0.93rem; }
   .cmp-row { display: grid; grid-template-columns: 11em repeat(3, minmax(0, 1fr)); }
@@ -380,7 +427,7 @@ const details = [
   .cmp-row > span:first-child { padding-left: 0; }
   .cmp-row.head > span { border-top: 0; color: var(--paper); font-weight: 600; padding-top: 14px; padding-bottom: 14px; }
   .cmp-row .rh { color: var(--faint); font-size: 0.85rem; }
-  .cmp-row .us { background: rgb(108 196 168 / 0.06); color: var(--paper); }
+  .cmp-row .us { background: rgb(255 255 255 / 0.045); color: var(--paper); }
   .cmp-row.head .us { color: var(--teal); border-radius: 12px 12px 0 0; }
   .cmp-row:last-child .us { border-radius: 0 0 12px 12px; }
 
@@ -390,35 +437,11 @@ const details = [
   .btn.primary { background: var(--amber); border-color: var(--amber); color: #1b1307; }
   .btn.primary:hover { background: #f6b85f; border-color: #f6b85f; }
 
-  .bars { display: grid; gap: 20px; padding-top: 34px; }
-  .bar-row { display: grid; grid-template-columns: minmax(0, 1fr) 7em; gap: 8px 16px; align-items: center; }
-  .bar-label { grid-column: 1 / -1; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
-  .bar-track { position: relative; height: 8px; background: rgb(255 255 255 / 0.04); border-radius: 4px; }
-  .bar { position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 4px; }
-  .bar.merged { background: var(--teal); }
-  .bar.review { background: var(--gold); }
-  .bar.declined { background: var(--coral); }
-  .line { position: absolute; top: -5px; bottom: -5px; width: 1px; background: var(--paper); opacity: 0.35; }
-  .l35 { left: 35%; }
-  .l70 { left: 70%; }
-  .bar-value { font-family: "Archivo", sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .bar-value small { font-family: "IBM Plex Sans", sans-serif; font-weight: 500; font-size: 0.78rem; margin-left: 4px; }
-  .bar-value.merged small { color: var(--teal); }
-  .bar-value.review small { color: var(--gold); }
-  .bar-value.declined small { color: var(--coral); }
-  .bar-row.axis { margin-top: -12px; }
-  .bar-track.bare { background: none; height: 1.2em; color: var(--faint); font-size: 0.75rem; }
-  .bar-track.bare span { position: absolute; transform: translateX(-50%); }
-
-  .setup { padding-bottom: 128px; }
+  .setup { padding-bottom: 112px; }
   .setup-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 44px 0 0; }
-  .setup-step { display: flex; gap: 10px; margin: 0 0 12px; color: var(--muted); font-size: 0.92rem; min-height: 3.3em; }
+  .setup-step { display: flex; gap: 10px; margin: 0 0 12px; color: var(--muted); font-size: 0.92rem; }
   .setup-step b { color: var(--faint); font: 500 0.8rem/1.9 "JetBrains Mono", monospace; }
   .setup pre { margin: 0; padding: 14px 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--paper); font-size: 0.8rem; line-height: 1.6; }
-  .details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 44px 0 40px; padding: 0; }
-  .details div { padding-top: 16px; border-top: 1px solid var(--line); }
-  .details dt { color: var(--faint); font-size: 0.82rem; margin-bottom: 4px; }
-  .details dd { margin: 0; color: var(--paper); font-size: 0.93rem; }
 
   .foot { width: min(1072px, calc(100% - 48px)); margin: 0 auto; padding: 32px 0 48px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; color: var(--faint); font-size: 0.86rem; }
   .foot p { margin: 0; }
@@ -429,15 +452,18 @@ const details = [
   @media (max-width: 960px) {
     .hero { grid-template-columns: minmax(0, 1fr); gap: 48px; padding: 40px 0 56px; }
     .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
-    .bars { padding-top: 0; }
-    .setup-grid, .details { grid-template-columns: 1fr; }
-    .setup-step { min-height: 0; }
-    .sec { padding-top: 88px; }
+    .setup-grid { grid-template-columns: 1fr; }
+    .sec { padding: 72px 0; }
+    .nav .in-page { display: none; }
   }
   @media (max-width: 720px) {
     .facts { grid-template-columns: 1fr; }
     .facts li + li { border-left: 0; border-top: 1px solid var(--line); }
     .facts a { padding: 22px 0; }
+    .trio { grid-template-columns: 1fr; gap: 24px; }
+    .zone-bar { flex-direction: column; }
+    .z, .z:first-child, .z:last-child { border-radius: 0; border-top: 0; border-left: 3px solid; }
+    .z.declined { border-color: var(--coral); } .z.review { border-color: var(--gold); } .z.merged { border-color: var(--teal); }
     .cmp { font-size: 0.8rem; }
     .cmp-row { grid-template-columns: 6.2em repeat(3, minmax(0, 1fr)); }
     .cmp-row > span { padding: 11px 8px; }
@@ -447,8 +473,8 @@ const details = [
     .nav { padding: 18px 16px; gap: 12px; }
     .nav nav { gap: 18px; font-size: 0.9rem; }
     main { padding: 0 16px; }
-    .sec { padding-top: 72px; }
-    .sec-lede { margin-bottom: 32px; }
+    .sec { padding: 56px 0; }
+    .sec-lede { margin-bottom: 28px; }
     .install { display: flex; padding-left: 12px; }
     .install code { flex: 1; font-size: 0.72rem; }
     .copy { margin-left: 6px; padding: 8px 10px; }
@@ -458,5 +484,6 @@ const details = [
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     * { transition: none !important; }
+    .hero-copy > * { animation: none; }
   }
 </style>

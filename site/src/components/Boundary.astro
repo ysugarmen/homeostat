@@ -56,7 +56,7 @@ const wires = [
 <style>
   .boundary { margin: 28px 0 0; }
   .b-wide { display: block; width: 100%; height: auto; overflow: visible; }
-  .perimeter { fill: rgb(108 196 168 / 0.03); stroke: rgb(108 196 168 / 0.55); stroke-width: 1.5; stroke-dasharray: 6 6; }
+  .perimeter { fill: rgb(242 241 238 / 0.03); stroke: rgb(242 241 238 / 0.55); stroke-width: 1.5; stroke-dasharray: 6 6; }
   .zone { fill: var(--teal); font: 600 11.5px "JetBrains Mono", monospace; letter-spacing: 0.16em; }
   .wires path { fill: none; stroke: var(--line); stroke-width: 1.5; }
   .pulses path {
@@ -66,7 +66,7 @@ const wires = [
     stroke-linecap: round;
     stroke-dasharray: 6 100;
     stroke-dashoffset: 106;
-    filter: drop-shadow(0 0 4px rgb(108 196 168 / 0.7));
+    filter: drop-shadow(0 0 4px rgb(242 241 238 / 0.7));
     animation: run 2.8s linear infinite;
     animation-delay: var(--d);
   }
@@ -74,10 +74,10 @@ const wires = [
   .part rect { fill: var(--panel); stroke: var(--line); }
   .t { fill: var(--paper); font: 700 15px "Archivo", sans-serif; }
   .s { fill: var(--faint); font: 400 11.5px "JetBrains Mono", monospace; }
-  .cut path { stroke: rgb(217 112 92 / 0.6); stroke-width: 1.5; fill: none; }
+  .cut path { stroke: rgb(133 133 138 / 0.6); stroke-width: 1.5; fill: none; }
   .cut .x { stroke: var(--coral); stroke-width: 2; }
   .zero { fill: var(--coral); font: 500 11px "JetBrains Mono", monospace; }
-  .ghost rect { fill: none; stroke: rgb(217 112 92 / 0.45); stroke-dasharray: 3 5; }
+  .ghost rect { fill: none; stroke: rgb(133 133 138 / 0.45); stroke-dasharray: 3 5; }
   .none {
     fill: var(--coral);
     font: 800 38px "Archivo", sans-serif;
@@ -88,10 +88,10 @@ const wires = [
   @keyframes flicker { 0%, 92%, 100% { opacity: 0.9; } 94%, 97% { opacity: 0.35; } }
 
   .b-narrow { display: none; list-style: none; margin: 0; padding: 0; }
-  .b-narrow li { display: grid; gap: 2px; padding: 12px 14px; margin: 0 0 8px; border: 1px dashed rgb(108 196 168 / 0.45); border-radius: 10px; }
+  .b-narrow li { display: grid; gap: 2px; padding: 12px 14px; margin: 0 0 8px; border: 1px dashed rgb(242 241 238 / 0.45); border-radius: 10px; }
   .b-narrow strong { color: var(--paper); font-family: "Archivo", sans-serif; }
   .b-narrow span { color: var(--faint); font: 0.8rem "JetBrains Mono", monospace; }
-  .b-narrow .ghost-li { border-color: rgb(217 112 92 / 0.5); }
+  .b-narrow .ghost-li { border-color: rgb(133 133 138 / 0.5); }
   .b-narrow .ghost-li span { color: var(--coral); }
 
   @media (max-width: 720px) {

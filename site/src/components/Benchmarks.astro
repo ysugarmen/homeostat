@@ -67,7 +67,8 @@ const rows: { key: string; label: string; fmt: (v: number) => string; d: (v: num
 ---
 
 <section class="bench" id="benchmarks" aria-labelledby="bench-title" data-bench>
-  <h2 id="bench-title">Measured, before and after</h2>
+  <p class="eyebrow"><span>04</span>Proof</p>
+  <h2 id="bench-title">Measured, before and after.</h2>
   <p class="bench-lede">
     {bench.tasks.questions + bench.tasks.coding} tasks from a production team's own review history, run by Claude Code without
     Homeostat and then with it.
@@ -204,7 +205,7 @@ const rows: { key: string; label: string; fmt: (v: number) => string; d: (v: num
 </script>
 
 <style>
-  .bench { padding: 112px 0 0; }
+  .bench { padding: 88px 0; border-top: 1px solid var(--line); scroll-margin-top: 24px; }
   .bench-lede { color: var(--muted); font-size: 1.08rem; max-width: 40em; margin: 16px 0 44px; }
 
   .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 64px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

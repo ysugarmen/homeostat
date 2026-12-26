@@ -124,12 +124,12 @@ const dayTicks = [0, 7, last].filter((d, i, a) => a.indexOf(d) === i);
   .ot svg { display: block; width: 100%; height: auto; overflow: visible; }
   .grid line { stroke: rgb(255 255 255 / 0.05); }
   .grid text, .xt { fill: var(--faint); font: 10px "JetBrains Mono", monospace; }
-  .gain { fill: rgb(108 196 168 / 0.1); }
-  .without { stroke: #6b7881; stroke-width: 2; stroke-dasharray: 5 5; }
+  .gain { fill: rgb(242 241 238 / 0.1); }
+  .without { stroke: #6a6a6f; stroke-width: 2; stroke-dasharray: 5 5; }
   /* Estimated between the two measured days: dashed and faded; the measured points are solid dots. */
   .with { fill: none; stroke: var(--teal); stroke-width: 2.5; stroke-linejoin: round; stroke-dasharray: 5 4; opacity: 0.6; }
   .dot { stroke: var(--panel); stroke-width: 2; }
-  .without-dot { fill: #8a969e; }
+  .without-dot { fill: #8c8c91; }
   .with-dot { fill: var(--teal); }
   .end { fill: var(--paper); font: 600 11px "JetBrains Mono", monospace; }
   .end.muted { fill: var(--faint); font-weight: 400; }
@@ -142,7 +142,7 @@ const dayTicks = [0, 7, last].filter((d, i, a) => a.indexOf(d) === i);
   .ot-note .k { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; color: var(--muted); }
   .ot-note code { color: var(--paper); font-family: "JetBrains Mono", monospace; }
   .sw { display: inline-block; width: 18px; height: 0; border-top: 2.5px dashed var(--teal); opacity: 0.8; }
-  .sw.wo { border-top: 2px dashed #6b7881; }
+  .sw.wo { border-top: 2px dashed #6a6a6f; }
   .dt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--teal); }
   @media (max-width: 960px) { .ot-grid { grid-template-columns: minmax(0, 1fr); max-width: 560px; } }
   @media (prefers-reduced-motion: reduce) {

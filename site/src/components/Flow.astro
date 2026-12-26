@@ -98,7 +98,7 @@ const loop = "M 640 324 C 640 404, 460 404, 460 324";
     animation: run 3.6s linear infinite;
     animation-delay: var(--d);
   }
-  .pulses path.loop { stroke: var(--teal); filter: drop-shadow(0 0 4px rgb(108 196 168 / 0.7)); animation-duration: 4.8s; }
+  .pulses path.loop { stroke: var(--teal); filter: drop-shadow(0 0 4px rgb(242 241 238 / 0.7)); animation-duration: 4.8s; }
   @keyframes run { to { stroke-dashoffset: 0; } }
 
   .node rect, .kb > rect { fill: var(--panel); stroke: var(--line); }
@@ -130,7 +130,7 @@ const loop = "M 640 324 C 640 404, 460 404, 460 324";
   .flow-narrow .k { width: 100%; color: var(--faint); font: 500 0.72rem "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: 0.1em; }
   .chip { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--paper); font-size: 0.88rem; }
   .kb-chip { border-color: rgb(240 165 65 / 0.5); }
-  .loop-chip { border-color: rgb(108 196 168 / 0.5); color: var(--teal); }
+  .loop-chip { border-color: rgb(242 241 238 / 0.5); color: var(--teal); }
   .bands { display: flex; gap: 6px; }
   .bands i { font-style: normal; font-size: 0.75rem; padding: 3px 7px; border-radius: 999px; border: 1px solid; }
   .bands .merge { color: var(--teal); }
