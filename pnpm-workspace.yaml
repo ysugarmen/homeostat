@@ -11,3 +11,5 @@ minimumReleaseAgeExclude:
   - body-parser
 overrides:
   body-parser: ">=2.4.0"
+  # cross-spawn before 7.1.1 has Windows command-injection advisories; the MCP SDK allows the fix.
+  cross-spawn: "^7.1.1"
