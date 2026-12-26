@@ -4,7 +4,7 @@
 
 [Website](https://homeostat-site.sugaryoni3.workers.dev/) · [Quickstart](docs/guide/quickstart.md) · [Benchmarks](https://homeostat-site.sugaryoni3.workers.dev/#benchmarks) · [An example knowledge base](examples/starter-kb)
 
-![A lesson becomes a team rule that any agent can search and explain](docs/demo.gif)
+![How it works: a review comment becomes a scored rule in the knowledge base, which corrects itself and reaches every agent](docs/how-it-works.gif)
 
 ```sh
 # In a clone of a new or existing repo for your team's knowledge base:
@@ -50,7 +50,11 @@ npx --yes homeostat@0.6.6 setup --join
 
 `setup` is a re-runnable checklist: it asks only for what is missing, checks each step with a real call, and stores the CI secrets for you ([every step](docs/guide/setup.md)). The [quickstart](docs/guide/quickstart.md) takes you from there to the first daily run in about ten minutes. How it works for the whole team, from the admin's setup to each developer's clone staying current: [How a team uses it](docs/guide/team.md). The full guide starts at [docs/index.md](docs/index.md).
 
-How it works technically: [docs/architecture.md](docs/architecture.md). The recording above is rendered with `vhs docs/demo.tape`.
+In the terminal, on the example knowledge base (rendered with `vhs docs/demo.tape`):
+
+![A lesson becomes a team rule that any agent can search and explain](docs/demo.gif)
+
+How it works technically: [docs/architecture.md](docs/architecture.md).
 
 ## How it works
 
