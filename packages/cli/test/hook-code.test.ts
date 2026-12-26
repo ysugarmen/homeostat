@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { countTokens, type Frontmatter, formatEntry, readEvents } from "@homeostat/core";
 import { describe, expect, test } from "vitest";
 import { type Io, runCli } from "../src/cli.ts";
+import { findingVerdict } from "../src/hook.ts";
 
 const AREA = ["services/billing/**"];
 
@@ -250,6 +251,144 @@ describe("homeostat hook file: a located finding the agent must answer", () => {
     expect(settled).toEqual([
       expect.objectContaining({ id: "parse-db-url-by-last-at", outcome: "answered" }),
     ]);
+  });
+});
+
+describe("homeostat hook file: what a finding points at, and how it ends", () => {
+  const rule = {
+    id: "parse-db-url-by-last-at",
+    fm: { scope: ["**"], triggers: ["urlsplit("] },
+    text: "Parse `DB_URL` by its last @, not with urlsplit.",
+  };
+  const old = "legacy = urlsplit(os.environ['DB_URL'])";
+
+  test("it points at the line the agent wrote, not an older line holding the same code", async () => {
+    // In a team trial a finding named line 394, an unchanged signature, and was answered
+    // "that line was already there": the first line with the fragment, not the written one.
+    const kbDir = kb([rule]);
+    const cwd = codeRepo(["tools/probe.py"]);
+    const added = "fresh = urlsplit(os.environ['DB_URL'])";
+    writeFileSync(join(cwd, "tools/probe.py"), `import os\n${old}\nx = 1\n${added}\n`);
+    const { stdout } = await hook(
+      "file",
+      {
+        session_id: "w1",
+        cwd,
+        tool_name: "Edit",
+        tool_input: { file_path: join(cwd, "tools/probe.py"), new_string: added },
+      },
+      { HOMEOSTAT_DIR: kbDir },
+    );
+    expect(JSON.parse(stdout).reason).toContain("check probe.py:4 against");
+  });
+
+  test("fixed when the written line changes, though older code still holds the fragment", async () => {
+    const kbDir = kb([rule]);
+    const cwd = codeRepo(["tools/probe.py"]);
+    const added = "fresh = urlsplit(os.environ['DB_URL'])";
+    const file = join(cwd, "tools/probe.py");
+    writeFileSync(file, `import os\n${old}\n${added}\n`);
+    const use = (tool_name: string, tool_input: object) =>
+      hook("file", { session_id: "w2", cwd, tool_name, tool_input }, { HOMEOSTAT_DIR: kbDir });
+    await use("Edit", { file_path: file, new_string: added });
+    writeFileSync(file, `import os\n${old}\nfresh = parse_db_url(os.environ['DB_URL'])\n`);
+    await use("Read", { file_path: file });
+    expect(
+      readEvents(kbDir, { since: "2026-01-01" }).filter((e) => e.type === "finding-settled"),
+    ).toEqual([expect.objectContaining({ outcome: "fixed" })]);
+  });
+
+  test("applied when the agent says mid-turn that the rule applies and follows it elsewhere", async () => {
+    // Agents answer a finding right after it, not in the reply that ends the turn; and they
+    // often follow a rule by adding code, leaving the flagged line as it is.
+    const kbDir = kb([rule]);
+    const cwd = codeRepo(["tools/probe.py"]);
+    const content = "import os\nparts = urlsplit(os.environ['DB_URL'])\n";
+    writeFileSync(join(cwd, "tools/probe.py"), content);
+    const transcript = join(cwd, "transcript.jsonl");
+    const say = (text: string, timestamp: string) =>
+      `${JSON.stringify({ type: "assistant", timestamp, message: { content: [{ type: "text", text }] } })}\n`;
+    writeFileSync(transcript, say("Starting on the probe.", "2026-10-13T11:59:00Z"));
+    const env = { HOMEOSTAT_DIR: kbDir, HOMEOSTAT_NO_SYNC: "1", HOMEOSTAT_NO_TURN_USAGE: "1" };
+    await hook(
+      "file",
+      {
+        session_id: "w3",
+        cwd,
+        tool_name: "Write",
+        tool_input: { file_path: join(cwd, "tools/probe.py"), content },
+      },
+      env,
+    );
+    writeFileSync(
+      transcript,
+      say("Starting on the probe.", "2026-10-13T11:59:00Z") +
+        say(
+          "That rule applies: I am adding a helper that splits at the last @.",
+          "2026-10-13T12:00:05Z",
+        ),
+    );
+    await hook(
+      "stop",
+      {
+        session_id: "w3",
+        cwd,
+        last_assistant_message: "Done; tests pass.",
+        transcript_path: transcript,
+      },
+      env,
+    );
+    expect(
+      readEvents(kbDir, { since: "2026-01-01" }).filter((e) => e.type === "finding-settled"),
+    ).toEqual([expect.objectContaining({ id: rule.id, outcome: "applied" })]);
+  });
+
+  test("code that many of the repo's files hold raises no finding", async () => {
+    // In a team trial every finding on a logger call or an optional type was dismissed.
+    const kbDir = kb([
+      {
+        id: "log-ids-with-counts",
+        fm: { scope: ["**"], triggers: ["LOGGER.info("] },
+        text: "Log the affected `order_id` values alongside counts.",
+      },
+    ]);
+    const others = Array.from({ length: 30 }, (_, i) => `jobs/job_${i}.py`);
+    const cwd = codeRepo(["jobs/new.py", ...others]);
+    for (const f of others) writeFileSync(join(cwd, f), 'LOGGER.info("started")\n');
+    execFileSync("git", ["-C", cwd, "add", "-A"]);
+    const content = 'order_id = 1\nLOGGER.info("done")\n';
+    writeFileSync(join(cwd, "jobs/new.py"), content);
+    const { stdout } = await hook(
+      "file",
+      {
+        session_id: "w4",
+        cwd,
+        tool_name: "Write",
+        tool_input: { file_path: join(cwd, "jobs/new.py"), content },
+      },
+      { HOMEOSTAT_DIR: kbDir },
+    );
+    // Still given as a rule about the code; not as a finding to answer.
+    expect(JSON.parse(stdout).decision).toBeUndefined();
+    expect(out(stdout).additionalContext).toContain("(log-ids-with-counts)");
+  });
+
+  test("what the agent says of a rule decides applied or answered", () => {
+    const id = "parse-db-url-by-last-at";
+    expect(findingVerdict("That rule applies, so I'll fix it.", id)).toBe("applied");
+    expect(findingVerdict("I'm following the team rule for pickled sessions.", id)).toBe("applied");
+    expect(findingVerdict("The rule doesn't apply: this is a read-only probe.", id)).toBe(
+      "answered",
+    );
+    expect(findingVerdict("That rule does not apply here.", id)).toBe("answered");
+    expect(findingVerdict("The constant is already a frozenset, so the rule holds.", id)).toBe(
+      "answered",
+    );
+    // The sentence naming this rule decides, not one about another.
+    expect(
+      findingVerdict(`Another rule applies to the tests. ${id} is not applicable to a probe.`, id),
+    ).toBe("answered");
+    expect(findingVerdict("Running the tests now.", id)).toBeUndefined();
   });
 });
 

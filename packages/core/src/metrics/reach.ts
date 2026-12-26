@@ -104,6 +104,7 @@ export function reach(snap: MetricsSnapshot): Reach {
       for (const k of [
         "findings",
         "findingsFixed",
+        "findingsApplied",
         "findingsAnswered",
         "commitsHeld",
         "commitsChanged",

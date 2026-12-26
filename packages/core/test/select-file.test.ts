@@ -104,6 +104,8 @@ describe("code triggers", () => {
       "MappingProxyType(",
       "# TODO(",
       "send_to_tracker=False",
+      "RuntimeError",
+      "lock_timeout",
     ])
       expect(usableTrigger(ok), ok).toBe(true);
     for (const no of [
@@ -116,6 +118,10 @@ describe("code triggers", () => {
       "customer.*=.*@",
       "\\bfoo\\b",
       "ab",
+      // One plain word: in a trial "agent" and "refused" raised rules on imports and names.
+      "agent",
+      "refused",
+      "Health",
     ])
       expect(usableTrigger(no), no).toBe(false);
   });
@@ -139,11 +145,11 @@ describe("code triggers", () => {
 
   test("the rule more of whose triggers the code holds comes first, then the longer match", () => {
     const entries = [
-      rule("short", { scope: ["**"], triggers: ["batch"] }),
+      rule("short", { scope: ["**"], triggers: ["(batch)"] }),
       rule("long", { scope: ["**"], triggers: ["ledger_client.post("] }),
-      rule("two", { scope: ["**"], triggers: ["batch", "with_retry("] }),
-      // Inside a longer name is not a match: "ledger" is part of "ledger_client".
-      rule("inside", { scope: ["**"], triggers: ["ledger"] }),
+      rule("two", { scope: ["**"], triggers: ["(batch)", "with_retry("] }),
+      // Inside a longer name is not a match: "ledger_cli" is part of "ledger_client".
+      rule("inside", { scope: ["**"], triggers: ["ledger_cli"] }),
     ];
     const code = "with_retry(lambda: ledger_client.post(batch))";
     expect(rulesForCode(entries, "a.py", code).map((e) => e.frontmatter.id)).toEqual([

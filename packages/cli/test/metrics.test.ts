@@ -308,7 +308,8 @@ describe("homeostat metrics: the team's shared usage", () => {
             docReads: 0,
             moments: { start: 12, prompt: 3, file: 3, code: 1, commit: 1 },
             findings: 4,
-            findingsFixed: 3,
+            findingsFixed: 2,
+            findingsApplied: 1,
             findingsAnswered: 1,
             commitsHeld: 2,
             commitsChanged: 1,
@@ -318,7 +319,11 @@ describe("homeostat metrics: the team's shared usage", () => {
     });
     const { stdout } = await run(["--dir", kb, "--days", "7"]);
     expect(stdout).toMatch(/team moments\s+start 12, prompt 3, file 3, code 1, commit 1 rules/);
-    expect(stdout).toMatch(/team findings\s+4 given, 3 fixed \(75%\), 1 answered without a fix/);
+    // Acted on: the flagged code changed, or the agent said the rule applies and followed it
+    // elsewhere. Counted apart from one it answered and left.
+    expect(stdout).toMatch(
+      /team findings\s+4 given, 3 acted on \(75%: 2 fixed, 1 applied elsewhere\), 1 answered without a change/,
+    );
     expect(stdout).toMatch(
       /team commits\s+2 held by the commit check, 1 changed before going through/,
     );

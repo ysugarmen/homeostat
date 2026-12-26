@@ -279,8 +279,8 @@ const GENERIC_TRIGGERS = new Set(
 
 /**
  * Whether a trigger is specific enough to fire on: a literal code fragment, not a bare keyword,
- * not punctuation or whitespace, not a regular expression and not an English phrase. In a team
- * trial these were what a model wrote that fired on almost any file.
+ * not punctuation or whitespace, not a regular expression, not an English phrase and not one
+ * plain word. In a team trial these were what a model wrote that fired on almost any file.
  */
 export function usableTrigger(t: string): boolean {
   const s = t.trim();
@@ -289,6 +289,9 @@ export function usableTrigger(t: string): boolean {
   if (GENERIC_TRIGGERS.has(s.replace(/[^A-Za-z]/g, "").toLowerCase())) return false;
   // A pattern, not code: `.*`, `\b`, `{3,}` and the like.
   if (/\.\*|\\[a-zA-Z]|\{\d+,?\d*\}|\(\?[:=!]/.test(s)) return false;
+  // One plain word ("agent", "refused", "between"): it is in prose, names and strings everywhere.
+  // A name has an underscore, a dot, a bracket or a capital inside it.
+  if (/^[A-Za-z]+$/.test(s) && !/[a-z][A-Z]/.test(s)) return false;
   // Words, not code: "module docstring", "env var in charts".
   if (/^[A-Za-z][a-z]*(?: [a-z]+)+$/.test(s)) return false;
   return true;

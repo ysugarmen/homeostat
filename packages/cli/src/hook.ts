@@ -302,7 +302,7 @@ interface HandoffState {
   findingsRaised?: number;
   findingFiles?: string[];
   /** Located findings not fixed yet: the file, the fragment that fired, the rule, and when. */
-  findings?: { id: string; abs: string; fragment: string; at?: string }[];
+  findings?: { id: string; abs: string; fragment: string; at?: string; count?: number }[];
   /** When the Stop hook last ran: findings raised since are this turn's. */
   stopAt?: string;
   /** The diff the commit check held last; the next commit attempt says whether it changed. */
@@ -422,7 +422,13 @@ async function stop(input: HookInput, io: Io) {
   }
   try {
     logTurns(input, io, kbRoot);
-    settleFindings(kbRoot, input.session_id, io, input.last_assistant_message);
+    settleFindings(
+      kbRoot,
+      input.session_id,
+      io,
+      input.last_assistant_message,
+      input.transcript_path,
+    );
   } catch {
     // Usage counts are a by-product: they never stop a session or the handoff below.
   }
@@ -997,11 +1003,22 @@ async function fileUse(input: HookInput, io: Io) {
         continue;
       }
       if (!strongMatch(e, t.code, file)) continue;
-      const hit = (e.frontmatter.triggers ?? [])
-        .map((x) => x.trim())
-        .find((x) => usableTrigger(x) && containsFragment(t.code, x));
-      if (!hit) continue;
-      const at = locate(abs, hit);
+      // A line this action wrote: the fragment's first line in the file may be older code the
+      // agent never touched, and a finding there was answered "that line was already there".
+      const wrote = new Set(t.code.split("\n").map((l) => l.trim()));
+      let hit: string | undefined;
+      let at: ReturnType<typeof locate>;
+      for (const x of (e.frontmatter.triggers ?? []).map((x) => x.trim())) {
+        if (!usableTrigger(x) || !containsFragment(t.code, x)) continue;
+        // Code half the repo holds (a logger call, `extra={`) is not what one rule is about.
+        if (commonFragment(t.root, x)) continue;
+        at = locate(abs, x, wrote);
+        if (at) {
+          hit = x;
+          break;
+        }
+      }
+      if (!hit || !at) continue;
       if (at) findings.push({ e, where: `${t.rel}:${at.n}`, line: at.text, abs, fragment: hit });
       break;
     }
@@ -1067,6 +1084,7 @@ async function fileUse(input: HookInput, io: Io) {
         abs: f.abs,
         fragment: f.fragment,
         at: ts,
+        count: codeLinesWith(f.abs, f.fragment).length,
       })),
     ],
     ...(input.tool_name === "Bash" ? { bashAt: ts } : {}),
@@ -1093,10 +1111,54 @@ async function fileUse(input: HookInput, io: Io) {
 }
 
 /**
- * Findings the agent fixed since: the fragment that fired is no longer on any code line of the
- * file (or the file is gone). Each is logged once, as `finding-settled`, and leaves the list.
+ * What the agent said about a rule it was asked to check, from its own words: `applied` when it
+ * says the rule applies or that it follows it, `answered` when it speaks of the rule otherwise
+ * (it does not apply, the code already complies), undefined when it never mentions it. The first
+ * sentence naming the rule decides. In a team trial agents applied rules by adding code elsewhere
+ * (a rollback file, a required field) and were counted the same as those that dismissed them.
  */
-function settleFindings(kbRoot: string, session: string, io: Io, reply?: string) {
+export function findingVerdict(text: string, id: string): "applied" | "answered" | undefined {
+  const sentences = text.split(/(?<=[.!?:])\s+|\n+/);
+  const about = sentences.filter((x) => x.includes(id));
+  const said = about.length ? about : sentences.filter((x) => /\brules?\b|homeostat/i.test(x));
+  const first = said[0];
+  if (!first) return undefined;
+  if (/(?:\bnot|n['’]t|\bnever|\bno longer)\s+(?:really\s+)?appl/i.test(first)) return "answered";
+  return /\bappl(?:y|ies|ied)\b|\bfollow(?:s|ing|ed)?\b/i.test(first) ? "applied" : "answered";
+}
+
+/** What the agent wrote in its replies since `since` (an ISO time), from the transcript. */
+function repliesSince(transcriptPath: string | undefined, since: string | undefined): string {
+  if (!transcriptPath || !existsSync(transcriptPath)) return "";
+  const from = since ? Date.parse(since) : 0;
+  const out: string[] = [];
+  for (const line of readFileSync(transcriptPath, "utf8").split("\n")) {
+    if (!line.includes('"assistant"')) continue;
+    try {
+      const rec = JSON.parse(line);
+      if (rec?.type !== "assistant" || !(Date.parse(rec.timestamp ?? "") >= from)) continue;
+      for (const c of Array.isArray(rec.message?.content) ? rec.message.content : [])
+        if (c?.type === "text" && typeof c.text === "string") out.push(c.text);
+    } catch {
+      // Not JSON; transcripts can end mid-line while being written.
+    }
+  }
+  return out.join("\n");
+}
+
+/**
+ * Settles the session's open findings, each logged once as `finding-settled`: `fixed` when the
+ * file holds fewer code lines with the fragment than when it was raised (`gone` when the file
+ * is), else by what the agent said of the rule in the turn it was raised in (`findingVerdict`):
+ * `applied` or `answered`. One it neither changed nor spoke of stays open.
+ */
+function settleFindings(
+  kbRoot: string,
+  session: string,
+  io: Io,
+  reply?: string,
+  transcriptPath?: string,
+) {
   const state = readState(kbRoot, session);
   const ts = (io.now?.() ?? new Date()).toISOString();
   if (!state.findings?.length) {
@@ -1104,19 +1166,21 @@ function settleFindings(kbRoot: string, session: string, io: Io, reply?: string)
     return;
   }
   const open: NonNullable<HandoffState["findings"]> = [];
-  // The reply that ends the turn a finding was raised in: when it speaks of the rule (by id,
-  // or as a rule that does or does not apply), the agent considered it. Dismissed is not
-  // ignored, and the two were counted the same.
   const turnStart = state.stopAt ? Date.parse(state.stopAt) : 0;
-  const text = reply ?? "";
-  const answered = (f: { id: string; at?: string }) =>
-    reply !== undefined &&
-    (f.at === undefined || Date.parse(f.at) >= turnStart) &&
-    (text.includes(f.id) || /\b(?:team )?rule\b|homeostat/i.test(text));
+  // The agent answers a finding in the middle of its turn more often than in the reply that
+  // ends it: the transcript holds both.
+  const verdict = (f: { id: string; at?: string }) =>
+    reply === undefined || (f.at !== undefined && Date.parse(f.at) < turnStart)
+      ? undefined
+      : findingVerdict(`${repliesSince(transcriptPath, f.at)}\n${reply}`, f.id);
   for (const f of state.findings) {
     const gone = !existsSync(f.abs);
-    const fixed = gone || !locate(f.abs, f.fragment);
-    if (!fixed && !answered(f)) {
+    // Fewer lines hold it than when it was raised; without a count (an older session's
+    // finding), none does.
+    const left = gone ? 0 : codeLinesWith(f.abs, f.fragment).length;
+    const fixed = gone || (f.count === undefined ? left === 0 : left < f.count);
+    const said = fixed ? undefined : verdict(f);
+    if (!fixed && !said) {
       open.push(f);
       continue;
     }
@@ -1125,7 +1189,7 @@ function settleFindings(kbRoot: string, session: string, io: Io, reply?: string)
       type: "finding-settled",
       session,
       id: f.id,
-      outcome: gone ? "gone" : fixed ? "fixed" : "answered",
+      outcome: gone ? "gone" : fixed ? "fixed" : (said ?? "answered"),
     });
   }
   writeState(kbRoot, session, {
@@ -1135,33 +1199,61 @@ function settleFindings(kbRoot: string, session: string, io: Io, reply?: string)
   });
 }
 
-/** The first line of a file holding `fragment`, numbered from 1, trimmed to fit a message. */
-function locate(abs: string, fragment: string): { n: number; text: string } | undefined {
+/** Above this share of a repo's files, a fragment is everyday code, not a rule's subject. */
+const COMMON_SHARE = 0.04;
+/** Small repos are not judged: a handful of files holding a fragment says nothing. */
+const COMMON_MIN_FILES = 20;
+
+/**
+ * Whether more than one file in 25 of the repo holds `fragment`. In a team trial findings on
+ * such fragments (a logger call, an optional type) were all answered "does not apply", while
+ * every finding an agent acted on was on a rarer one.
+ */
+function commonFragment(root: string, fragment: string): boolean {
+  const holding = git(root, "grep", "-lF", "-e", fragment);
+  if (!holding) return false;
+  const n = holding.split("\n").length;
+  if (n <= COMMON_MIN_FILES) return false;
+  const all = git(root, "ls-files");
+  return !!all && n > all.split("\n").length * COMMON_SHARE;
+}
+
+/**
+ * The code lines of a file holding `fragment`, numbered from 1. Code only: a comment or a
+ * docstring that names the fragment (an env var in usage notes) is not the code a rule is about.
+ */
+function codeLinesWith(abs: string, fragment: string): { n: number; text: string }[] {
   let text: string;
   try {
     text = readFileSync(abs, "utf8");
   } catch {
-    return undefined;
+    return [];
   }
-  const lines = text.split("\n");
-  // Code only: a comment or a docstring that names the fragment (an env var in usage notes)
-  // is not the code the rule is about.
+  const out: { n: number; text: string }[] = [];
   let inDoc = false;
-  let i = -1;
-  for (let n = 0; n < lines.length; n++) {
-    const t = (lines[n] ?? "").trim();
+  for (const [n, raw] of text.split("\n").entries()) {
+    const t = raw.trim();
     const quotes = (t.match(/"""|'''/g) ?? []).length;
     const docLine = inDoc || quotes > 0;
     if (quotes % 2 === 1) inDoc = !inDoc;
     if (docLine || /^(#|\/\/|\/\*|\*)/.test(t)) continue;
-    if (t.includes(fragment)) {
-      i = n;
-      break;
-    }
+    if (t.includes(fragment)) out.push({ n: n + 1, text: t });
   }
-  if (i < 0) return undefined;
-  const line = (lines[i] ?? "").trim();
-  return { n: i + 1, text: line.length > 140 ? `${line.slice(0, 137)}...` : line };
+  return out;
+}
+
+/**
+ * The first code line of a file holding `fragment`, trimmed to fit a message; among the lines in
+ * `among` (trimmed) when given.
+ */
+function locate(
+  abs: string,
+  fragment: string,
+  among?: ReadonlySet<string>,
+): { n: number; text: string } | undefined {
+  const hit = codeLinesWith(abs, fragment).find((l) => !among || among.has(l.text));
+  if (!hit) return undefined;
+  return { n: hit.n, text: hit.text.length > 140 ? `${hit.text.slice(0, 137)}...` : hit.text };
 }
 
 /** The one line a developer sees for a finding; the agent gets `findingsText` as context. */

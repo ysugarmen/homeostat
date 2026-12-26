@@ -150,7 +150,13 @@ export function formatMetrics(r: MetricsReport, present: boolean): string {
     line("team lookups", `${t.mcpCalls} MCP calls, ${t.docReads} document reads`);
     // When rules reached agents, and whether agents acted on them (counts from 0.5.27 on).
     const sum = (
-      k: "findings" | "findingsFixed" | "findingsAnswered" | "commitsHeld" | "commitsChanged",
+      k:
+        | "findings"
+        | "findingsFixed"
+        | "findingsApplied"
+        | "findingsAnswered"
+        | "commitsHeld"
+        | "commitsChanged",
     ) => re.team.byDay.reduce((a, d) => a + (d[k] ?? 0), 0);
     const moments: Record<string, number> = {};
     for (const d of re.team.byDay)
@@ -163,9 +169,10 @@ export function formatMetrics(r: MetricsReport, present: boolean): string {
     }
     const given = sum("findings");
     if (given) {
+      const acted = sum("findingsFixed") + sum("findingsApplied");
       line(
         "team findings",
-        `${given} given, ${sum("findingsFixed")} fixed (${pct(sum("findingsFixed") / given)}), ${sum("findingsAnswered")} answered without a fix`,
+        `${given} given, ${acted} acted on (${pct(acted / given)}: ${sum("findingsFixed")} fixed, ${sum("findingsApplied")} applied elsewhere), ${sum("findingsAnswered")} answered without a change`,
       );
     }
     const held = sum("commitsHeld");
