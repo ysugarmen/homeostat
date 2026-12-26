@@ -6,10 +6,16 @@ import { afterEach, describe, expect, test } from "vitest";
 import { git, gitIdentity } from "../src/git.ts";
 
 describe("gitIdentity", () => {
-  const saved = { ...process.env };
+  const KEYS = ["GIT_CONFIG_GLOBAL", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL"] as const;
+  const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
   const dirs: string[] = [];
   afterEach(() => {
-    process.env = { ...saved };
+    // Key by key: replacing process.env whole leaves the real environment, which child
+    // processes get on some Node versions, as the test before left it.
+    for (const k of KEYS) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
     for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   });
   const repo = () => {
