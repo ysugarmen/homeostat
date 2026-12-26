@@ -1,12 +1,30 @@
 # Homeostat
 
-**A team knowledge base for coding agents that keeps itself current.**
+**The team knowledge base that maintains itself.** Conventions, decisions and system docs, learned from code review and given to every coding agent. Kept current on its own, in a repo you own.
 
-Every team knows things its coding agents don't: which helper to use, what was decided last quarter, how the services fit together, what the reviewer will flag. Agents start every session without it. One person's agent memory helps only them, in one tool, unreviewed. Homeostat keeps that knowledge in a git repo you own, gives every agent the part that matters for its task, and keeps it right on its own:
+[Website](https://homeostat-site.sugaryoni3.workers.dev/) · [Quickstart](docs/guide/quickstart.md) · [Benchmarks](https://homeostat-site.sugaryoni3.workers.dev/#benchmarks) · [An example knowledge base](examples/starter-kb)
 
-- **It learns from the team's work.** Code review is one source: a daily run drafts a rule wherever a reviewer's comment led to a fix, and proposes one-section updates to the documents it touches. Developers add what they teach their agents (`homeostat learn`), and `bootstrap` drafts a first base from the code and its docs.
-- **It corrects itself.** Every change is scored for confidence. Confident ones merge by pull request on their own; only the uncertain ones reach a reviewer. A weekly deep dive merges duplicates, marks contradictions and retires stale rules, and a rule flagged as wrong goes back to review. `metrics`, `eval` and `bench` measure whether agents use it and whether it helps.
+![A lesson becomes a team rule that any agent can search and explain](docs/demo.gif)
+
+```sh
+# In a clone of a new or existing repo for your team's knowledge base:
+npx --yes homeostat@0.6.6 setup
+```
+
+## Why not just CLAUDE.md or agent memory?
+
+| | CLAUDE.md, AGENTS.md | Agent memory | Homeostat |
+| --- | --- | --- | --- |
+| Where it comes from | Written by hand | Picked up by one person's agent | Learned from reviews, developers and the code |
+| Staying correct | Goes stale silently | Never retired | Scored, judged, retired when stale |
+| Who gets it | One file per repo | One person, one tool | Every agent on the team |
+| Who governs it | Whoever edits it last | Nobody reviews it | Pull requests; people decide only the uncertain ones |
+
+- **It learns from the team's work.** A daily run drafts a rule wherever a reviewer's comment led to a fix, and proposes one-section updates to the documents it touches. Developers add what they teach their agents (`homeostat learn`), and `bootstrap` drafts a first base from the code and its docs.
+- **It corrects itself.** Every change is scored for confidence. Confident ones merge by pull request on their own; only the uncertain ones reach a reviewer. A weekly deep dive merges duplicates, marks contradictions and retires stale rules.
 - **It reaches every agent.** Claude Code through a plugin, any MCP client, and Cursor, Copilot and AGENTS.md through exported files.
+
+In a before-and-after benchmark on one team's review history (32 tasks, Claude Code with the plugin off and then on), agents answered 5× more questions about the codebase fully right (15% → 75%) and repeated a reviewer's correction on 17% of coding tasks instead of 46%. [How it was measured](https://homeostat-site.sugaryoni3.workers.dev/#benchmarks), and how to [run it on your own history](docs/guide/bench.md).
 
 ## Runs on yours, not ours
 
@@ -20,8 +38,6 @@ There is no Homeostat service, account or server, and no telemetry.
 
 What is sent where, and how to turn each part off: [data handling](docs/data-handling.md). Who can change what your agents are told: [security](docs/security.md).
 
-<!-- demo.gif: render with `vhs docs/demo.tape` -->
-
 ## Get started
 
 ```sh
@@ -34,7 +50,7 @@ npx --yes homeostat@0.6.6 setup --join
 
 `setup` is a re-runnable checklist: it asks only for what is missing, checks each step with a real call, and stores the CI secrets for you ([every step](docs/guide/setup.md)). The [quickstart](docs/guide/quickstart.md) takes you from there to the first daily run in about ten minutes. How it works for the whole team, from the admin's setup to each developer's clone staying current: [How a team uses it](docs/guide/team.md). The full guide starts at [docs/index.md](docs/index.md).
 
-> 0.2 adds knowledge bases for several code repos, rules grouped into topic files, and `homeostat bootstrap`. Coming from 0.1: [moving to 0.2](docs/guide/migrating.md). How it works technically: [docs/architecture.md](docs/architecture.md).
+How it works technically: [docs/architecture.md](docs/architecture.md). The recording above is rendered with `vhs docs/demo.tape`.
 
 ## How it works
 

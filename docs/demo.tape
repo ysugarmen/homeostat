@@ -3,10 +3,11 @@
 # it writes docs/demo.gif. No network and no model calls.
 
 Output docs/demo.gif
-Set FontSize 16
-Set Width 1200
-Set Height 720
-Set Theme "Builtin Light"
+Set FontSize 15
+Set Width 1280
+Set Height 760
+Set Padding 28
+Set Theme { "name": "homeostat", "background": "#0f1519", "foreground": "#ece8de", "cursor": "#f0a541", "selection": "#232e36", "black": "#151d23", "red": "#d9705c", "green": "#6cc4a8", "yellow": "#d8b25a", "blue": "#7aa7c7", "magenta": "#b59bd0", "cyan": "#6cc4a8", "white": "#a9b2b9", "brightBlack": "#727e88", "brightRed": "#d9705c", "brightGreen": "#6cc4a8", "brightYellow": "#f0a541", "brightBlue": "#7aa7c7", "brightMagenta": "#b59bd0", "brightCyan": "#6cc4a8", "brightWhite": "#ece8de" }
 Set TypingSpeed 35ms
 
 Hide
